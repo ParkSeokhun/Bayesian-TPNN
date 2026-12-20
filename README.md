@@ -22,7 +22,7 @@
 Bayesian-TPNN is an **interpretable neural network** that splits a prediction into main effects and
 interactions (a functional ANOVA decomposition)
 
-$$f(\mathbf{x}) = \beta_0 + \sum_j f_j(x_j) + \sum_{j<k} f_{jk}(x_j, x_k) + \cdots$$
+$$f(\mathbf{x}) = \beta_0 + \sum_j f_j(x_j) + \sum_{j \lt k} f_{jk}(x_j, x_k) + \cdots$$
 
 and learns **which components exist** together with their shapes, by Bayesian inference.
 
