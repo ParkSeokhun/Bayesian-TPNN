@@ -1,29 +1,83 @@
+<div align="center">
+
 # Bayesian-TPNN
 
-Official implementation of **Bayesian-TPNN** from *Bayesian Neural Networks for Functional ANOVA Model* (ICLR 2026).
+**Bayesian Neural Networks for Functional ANOVA Model**
 
-The model is a functional ANOVA decomposition
+[Seokhun Park](https://parkseokhun.github.io)\*, Choeun Kim\*, Jihu Lee, Yunseop Shin, Insung Kong, Yongdai Kim
 
-`f(x) = b0 + sum_j f_j(x_j) + sum_{j<k} f_jk(x_j, x_k) + ...`
+*ICLR 2026* · \* equal contribution
 
-whose components are sums of TPNN units. The posterior over the number of units, their variable sets,
-basis parameters and heights is sampled by MCMC, which gives
+[![arXiv](https://img.shields.io/badge/arXiv-2510.00545-b31b1b.svg)](https://arxiv.org/abs/2510.00545)
+[![ICLR 2026](https://img.shields.io/badge/ICLR-2026-4b44ce.svg)](https://arxiv.org/abs/2510.00545)
+![Python](https://img.shields.io/badge/python-%E2%89%A53.9-3776ab.svg)
+![scikit-learn API](https://img.shields.io/badge/API-scikit--learn-f7931e.svg)
 
-- predictions with credible / predictive intervals,
-- posterior inclusion probabilities of each main effect and interaction,
-- posterior draws of every component f_S, e.g. main-effect curves with credible bands.
+<img src="assets/architecture.png" width="420" alt="Bayesian-TPNN: each TPNN unit uses a subset of the inputs; the output is a weighted sum of units">
+
+</div>
+
+---
+
+Bayesian-TPNN is an **interpretable neural network** that splits a prediction into main effects and
+interactions (a functional ANOVA decomposition)
+
+$$f(\mathbf{x}) = \beta_0 + \sum_j f_j(x_j) + \sum_{j<k} f_{jk}(x_j, x_k) + \cdots$$
+
+and learns **which components exist** together with their shapes, by Bayesian inference.
+
+- 🧩 **Interpretable by construction**: every component $f_S$ can be plotted and read directly.
+- 🔍 **Automatic component selection**: posterior inclusion probabilities tell you which main effects and interactions matter, including high-order ones.
+- 📏 **Uncertainty everywhere**: predictive intervals for $y$ and credible bands for every component curve.
+- 🧮 **Theory**: the posterior concentrates around the true function (see the paper).
+- 🛠️ **scikit-learn style API**: `fit`, `predict`, `predict_interval`, `main_effect`, `component_importance`.
+
+## How it works
+
+The model is a sum of **TPNN units**. Each unit $\phi(\mathbf{x}\mid\Theta_k)$ is a small tensor-product network
+that depends only on a subset $S_k$ of the inputs, so a unit with $|S_k| = 1$ is a main effect and a unit with
+$|S_k| = 2$ is a two-way interaction. The number of units, their variable sets, basis parameters and heights
+are all sampled by MCMC: structure moves add, delete or change the variables of a unit, so the architecture
+itself is learned.
+
+<p align="center">
+  <img src="assets/structure_learning.png" width="820" alt="The architecture is learned: units and their input variables are updated step by step">
+</p>
 
 ## Installation
 
 ```bash
 git clone https://github.com/ParkSeokhun/Bayesian-TPNN.git
 cd Bayesian-TPNN
-pip install -e .
+pip install -e .            # or: pip install -e ".[examples]" for the notebooks
 ```
 
-Requirements: Python >= 3.9, numpy, scipy, scikit-learn (matplotlib and pandas for the examples).
+Requirements: Python ≥ 3.9, numpy, scipy, scikit-learn (matplotlib and pandas for the examples).
 
 ## Quick start
+
+Run the bundled example (about 1–2 minutes on a laptop CPU):
+
+```bash
+python examples/quickstart.py
+```
+
+It recovers the true components (x0, x1, x2 and the x0 × x2 interaction) and saves a plot of the main effects:
+
+```text
+test RMSE               : 0.549  (noise sd = 0.5)
+95% interval coverage   : 0.960
+
+component   inclusion probability
+x0          1.00
+x0 x x2     1.00
+x2          1.00
+x1          1.00
+x3          0.38
+x3 x x4     0.14
+```
+
+or use the estimator directly:
 
 ```python
 from bayesian_tpnn import BayesianTPNNRegressor, BayesianTPNNClassifier
@@ -42,10 +96,33 @@ clf = BayesianTPNNClassifier(n_units=100, max_depth=2).fit(X_train, y_train)   #
 prob = clf.predict_proba(X_test)[:, 1]
 ```
 
+## Results
+
+**Synthetic regression** ([`examples/01_regression.ipynb`](examples/01_regression.ipynb)).
+Six features, of which only $x_0, x_1, x_2$ matter, with an $x_0 \times x_2$ interaction.
+The estimated main effects follow the true curves, and the irrelevant $x_3$ is shrunk to zero.
+
+<p align="center"><img src="assets/main_effects.png" width="900" alt="Estimated main effects with 95% credible bands against the true curves"></p>
+
+<p align="center"><img src="assets/interaction.png" width="520" alt="Estimated x0-x2 interaction next to the true interaction"></p>
+
+| metric | value |
+|---|---|
+| test RMSE (noise sd = 0.5) | 0.549 |
+| RMSE to the true function | 0.218 |
+| coverage of the 95% predictive interval | 0.917 |
+| posterior mean of σ (true 0.5) | 0.511 |
+
+**Breast-cancer classification** ([`examples/02_classification.ipynb`](examples/02_classification.ipynb)).
+Test AUROC 0.981. The four most important main effects on the logit scale, with 95% credible bands:
+
+<p align="center"><img src="assets/classification.png" width="900" alt="Main effects of the four most important features on the logit scale"></p>
+
 ## Examples
 
-| notebook | content |
+| file | content |
 |---|---|
+| [`examples/quickstart.py`](examples/quickstart.py) | short script: fit, test error, selected components, main-effect plot |
 | [`examples/01_regression.ipynb`](examples/01_regression.ipynb) | synthetic data with known components: accuracy, interval coverage, component selection, main effects and interaction vs. truth |
 | [`examples/02_classification.ipynb`](examples/02_classification.ipynb) | breast-cancer data: AUROC, uncertainty of predicted probabilities, selected components, main effects on the logit scale |
 
@@ -66,7 +143,7 @@ see `bayesian_tpnn.default_config("reg")` for the full list. The main ones:
 | key | default | meaning |
 |---|---|---|
 | `c0` | 0.01 | sparsity of the spike-and-slab prior on the units (larger = fewer units) |
-| `var_height` | 0.1 | prior variance of the unit heights, beta_k ~ N(0, var_height / K) |
+| `var_height` | 0.1 | prior variance of the unit heights, β_k ~ N(0, var_height / K) |
 | `gamma_shape`, `gamma_scale` | 2, 0.01 | Gamma prior on the basis bandwidths |
 
 Inputs are mapped to [0, 1] with a quantile transform by default, so the estimated curves are
@@ -79,8 +156,15 @@ or `scaler="identity"` when the original scale matters.
 bayesian_tpnn/
   estimator.py   scikit-learn style interface (fit / predict / components)
   core/          MCMC sampler (TPNNS ensemble of TPNN units)
-examples/        example notebooks
+examples/        quick-start script and example notebooks
+assets/          figures used in this README
 ```
+
+## Related
+
+- [ANOVA-TPNN](https://github.com/ParkSeokhun/ANOVA-TPNN): Tensor Product Neural Networks for Functional ANOVA Model (ICML 2025), the frequentist counterpart.
+- [Bayesian-SPNN](https://github.com/ParkSeokhun/Bayesian-SPNN): a Bayesian functional ANOVA model built from smooth SPNN units.
+- [ANOVA-BART](https://github.com/ParkSeokhun/ANOVA-BART): Bayesian additive regression trees for the functional ANOVA model.
 
 ## Citation
 
